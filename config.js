@@ -1,7 +1,7 @@
 // Paste your TMDB v3 API key here for local testing only.
 // This key is visible in browser source. Do not use this setup in production.
 window.MOVIEFLIX_CONFIG = {
-  TMDB_API_KEY: "PASTE_YOUR_TMDB_API_KEY_HERE",
+  TMDB_API_KEY: "ed06c7e2fa8ae731ea3451de198a82c3",
   // Optional manual logo image URLs. Keep HOME and PAGE separate.
   // Keys are TMDB provider IDs. Empty values use the TMDB logo automatically.
   PLATFORM_LOGOS_HOME: {
