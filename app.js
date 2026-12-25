@@ -80,37 +80,87 @@ function initBrowse(){
 async function initPlatforms(){
  const root=$("#platformGallery");if(!root)return;
  const status=$("#platformGalleryStatus");
- const regions=["PK","US","GB","CA","AU","IN","JP","KR","BR","DE","FR","CN","HK","SG","MY","ID","PH","TH","VN","TW","NZ","ES","IT","NL","MX","TR","AE","ZA"];
+ const regions=["PK","US"];
  const requests=regions.flatMap(region=>["movie","tv"].map(type=>({region,type,p:MF.providers(type,region)})));
  const settled=await Promise.allSettled(requests.map(x=>x.p));
- const map=new Map();
+ const featured=["netflix","prime video","disney+","apple tv+","hbo max","paramount+","hulu","peacock","mgm+","starz","lionsgate play","jiohotstar","zee5","sonyliv","sun nxt","iqiyi","wetv","viki","tubi","plex","pluto tv","mubi","rakuten tv","britbox","amc+","discovery+","tencent video","youku","mango tv","viu"];
+ const clean=n=>String(n||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+ const aliases={"amazon prime video":"prime video","prime video":"prime video","primevideo":"prime video","amazon video":"prime video","disney plus":"disney+","apple tv":"apple tv+","max":"hbo max","paramount plus":"paramount+","mgm plus":"mgm+","hotstar":"jiohotstar","jio hotstar":"jiohotstar","sony liv":"sonyliv","zee 5":"zee5","zee5":"zee5","rakuten viki":"viki","pluto television":"pluto tv","amc plus":"amc+","discovery plus":"discovery+","peacock premium":"peacock","tubi tv":"tubi","youku tudou":"youku"};
+ const canonical=n=>aliases[clean(n)]||clean(n);
+ const unique=new Map();
  settled.forEach((result,i)=>{
   if(result.status!=="fulfilled")return;
   const {region,type}=requests[i];
   (result.value.results||[]).forEach(x=>{
    if(!x.logo_path||!x.provider_id)return;
-   const key=String(x.provider_id)+":"+region;
-   const old=map.get(key);
-   if(!old)map.set(key,{...x,region,type,types:[type]});
-   else if(!old.types.includes(type))old.types.push(type);
+   const key=canonical(x.provider_name);if(!featured.includes(key))return;
+   const old=unique.get(key);
+   const candidate={...x,region,type};
+   if(!old||(region==="PK"&&old.region!=="PK")||((x.display_priority??999)<(old.display_priority??999)))unique.set(key,candidate);
   });
  });
- const featured=["netflix","prime video","disney+","apple tv+","hbo max","paramount+","hulu","peacock","mgm+","starz","lionsgate play","jiohotstar","zee5","sonyliv","sun nxt","iqiyi","wetv","viki","tubi","plex","pluto tv","mubi","rakuten tv","britbox","amc+","discovery+","tencent video","youku","mango tv","viu"];
- const clean=n=>String(n||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
- const aliases={"amazon prime video":"prime video","prime video":"prime video","disney plus":"disney+","apple tv":"apple tv+","max":"hbo max","paramount plus":"paramount+","mgm plus":"mgm+","hotstar":"jiohotstar","jio hotstar":"jiohotstar","sony liv":"sonyliv","zee 5":"zee5","rakuten viki":"viki","pluto television":"pluto tv","amc plus":"amc+","discovery plus":"discovery+","peacock premium":"peacock","tubi tv":"tubi","youku tudou":"youku","mango tv":"mango tv","mangotv":"mango tv","viu.com":"viu","rakuten tv":"rakuten tv","starz encore":"starz","lionsgate play":"lionsgate play","iqiyi":"iqiyi","wetv":"wetv","tencent video":"tencent video","britbox":"britbox","sun nxt":"sun nxt","zee5":"zee5"};
- const canonical=n=>aliases[clean(n)]||clean(n);
- const unique=new Map();
- const regionPriority=["PK","US","GB","CA","AU","IN","SG","HK","MY","ID","PH","TH","JP","KR","CN","TW","NZ","DE","FR","ES","IT","NL","BR","MX","TR","AE","ZA"];
- map.forEach(x=>{const key=canonical(x.provider_name);if(!key)return;const old=unique.get(key);const rank=r=>{const n=regionPriority.indexOf(r);return n<0?999:n};if(!old||rank(x.region)<rank(old.region))unique.set(key,x)});
- const items=[...unique.values()].sort((a,b)=>{const ai=featured.indexOf(canonical(a.provider_name)),bi=featured.indexOf(canonical(b.provider_name));if(ai>=0||bi>=0)return (ai<0?999:ai)-(bi<0?999:bi);return String(a.provider_name).localeCompare(String(b.provider_name))});
- let shown=0;const batch=30;
- const append=()=>{const part=items.slice(shown,shown+batch);if(!part.length){status.textContent="You’re all caught up.";return}
-  root.insertAdjacentHTML("beforeend",part.map(x=>`<a class="platform-gallery-card" href="browse.html?provider=${x.provider_id}&platformName=${encodeURIComponent(x.provider_name)}&type=${x.types.includes("movie")?"movie":"tv"}&region=${x.region}" aria-label="Explore ${esc(x.provider_name)}"><span class="platform-gallery-logo"><img loading="lazy" decoding="async" src="${MF.img(x.logo_path,"w342")}" alt="${esc(x.provider_name)}"></span><span class="platform-gallery-name">${esc(x.provider_name)}</span></a>`).join(""));
-  shown+=part.length;status.textContent=shown<items.length?"Scroll to discover more platforms.":`${shown} platforms loaded.`;
+ const items=[...unique.values()].sort((a,b)=>featured.indexOf(canonical(a.provider_name))-featured.indexOf(canonical(b.provider_name)));
+ if(!items.length){
+  root.innerHTML="";
+  status.textContent=settled.every(x=>x.status==="rejected")?"Platforms could not load. Check your TMDB connection and API key.":"No featured platforms are currently available.";
+  return;
+ }
+ const manual=window.MOVIEFLIX_CONFIG?.PLATFORM_LOGOS_HOME||{};
+ root.innerHTML=items.map(x=>{
+  const src=manual[String(x.provider_id)]||MF.img(x.logo_path,"w342");
+  const type=x.type==="tv"?"tv":"movie";
+  return `<a class="platform-gallery-card" href="browse.html?provider=${x.provider_id}&platformName=${encodeURIComponent(x.provider_name)}&type=${type}&region=${x.region}" aria-label="Explore ${esc(x.provider_name)}" title="${esc(x.provider_name)}"><span class="platform-gallery-logo"><img loading="lazy" decoding="async" src="${esc(src)}" alt="${esc(x.provider_name)}" onerror="this.onerror=null;this.style.visibility='hidden'"></span></a>`;
+ }).join("");
+ status.textContent=`${items.length} platforms`;
+}
+function initSearchPage(){
+ const input=$("#searchInput"),results=$("#searchResults"),tabs=$("#searchTabs"),count=$("#resultCount");
+ if(!input||!results||!tabs||!document.querySelector(".search-page"))return;
+ let activeType="multi",timer=0,sequence=0;
+ const params=new URLSearchParams(location.search);
+ const initial=params.get("q")||"";
+ const setTab=type=>{
+  activeType=type;
+  $$("[data-type]",tabs).forEach(button=>button.classList.toggle("selected",button.dataset.type===type));
  };
- append();
- let busy=false;const onScroll=()=>{if(busy||shown>=items.length)return;if(window.innerHeight+window.scrollY>=document.body.offsetHeight-650){busy=true;append();busy=false}};
- window.addEventListener("scroll",onScroll,{passive:true});
+ const run=async()=>{
+  const query=input.value.trim(),current=++sequence;
+  if(!query){
+   results.innerHTML='<div class="empty-state">Start typing to discover movies and series.</div>';
+   count.textContent="";
+   return;
+  }
+  if(!MF.ready()){
+   results.innerHTML='<div class="empty-state">Add your TMDB API key in config.js to search titles.</div>';
+   count.textContent="";
+   return;
+  }
+  results.innerHTML='<div class="loading-state">Searching MovieFlix…</div>';
+  count.textContent="";
+  try{
+   const data=await MF.search(query,1,activeType);
+   if(current!==sequence)return;
+   const hits=(data.results||[]).filter(item=>item.poster_path&&item.media_type!=="person").map(item=>activeType==="multi"?item:{...item,media_type:activeType});
+   results.innerHTML=hits.length?cards(hits,6):'<div class="empty-state">No titles found. Try another search.</div>';
+   count.textContent=`${Number(data.total_results||hits.length).toLocaleString()} results`;
+  }catch(error){
+   if(current!==sequence)return;
+   results.innerHTML=`<div class="empty-state">Search could not load: ${esc(error.message||"Please try again.")}</div>`;
+   count.textContent="";
+  }
+ };
+ input.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(run,280)});
+ tabs.addEventListener("click",event=>{
+  const button=event.target.closest("[data-type]");
+  if(!button)return;
+  setTab(button.dataset.type);
+  if(input.value.trim())run();
+ });
+ input.addEventListener("keydown",event=>{
+  if(event.key==="Enter"){event.preventDefault();clearTimeout(timer);run()}
+ });
+ setTab("multi");
+ if(initial){input.value=initial;run()}
 }
 async function initDetail(){const params=new URLSearchParams(location.search),id=params.get("id"),type=params.get("type")==="tv"?"tv":"movie",root=$("#detailRoot");if(!id){root.innerHTML='<div class="empty-state">Choose a title from the home page.</div>';return}if(!MF.ready()){root.innerHTML='<div class="empty-state">Add your TMDB API key in config.js to load details.</div>';return}try{const d=await MF.details(id,type),name=titleOf(d),genres=(d.genres||[]).map(g=>g.name).join(" · "),short=(d.overview||"No overview available.").split(/(?<=[.!?])\s+/).slice(0,2).join(" ");document.title=name+" — MovieFlix";setSeo({title:name+" ("+(yearOf(d)||"Title")+") — MovieFlix",description:d.overview||("Discover cast, ratings and details for "+name+" on MovieFlix."),kind:"video.movie",image:d.backdrop_path?MF.img(d.backdrop_path,"w1280"):"",breadcrumbs:[{name:"Home",url:location.origin+"/index.html"},{name:type==="tv"?"TV Shows":"Movies",url:location.origin+"/browse.html?type="+type},{name:name,url:location.href.split("#")[0]}]});root.innerHTML=`<section class="detail-hero" style="--detail-mobile-art:url('${MF.img(d.poster_path||d.backdrop_path,"w500")}');background-image:linear-gradient(90deg,rgba(5,8,13,.40) 0%,rgba(5,8,13,.12) 52%,transparent 100%),linear-gradient(0deg,rgba(5,8,13,.52) 0%,transparent 35%),url('${MF.img(d.backdrop_path,"w1280")}')"><div class="detail-copy"><div class="breadcrumbs"><a href="index.html">Home</a> <span>›</span> ${type==="tv"?"TV Shows":"Movies"} <span>›</span> ${esc(name)}</div><span class="eyebrow">${type==="tv"?"TV SERIES":"MOVIE"} · ${yearOf(d)}</span><h1>${esc(name)}</h1><div class="detail-meta"><span class="imdb-badge"><b>IMDb</b><strong>${ratingOf(d)}/10</strong></span><span>${d.runtime?d.runtime+" min":(d.number_of_seasons||"")+" Seasons"}</span><span>${esc(genres)}</span></div><p class="detail-overview">${esc(short)}</p><div class="hero-actions"><a class="primary-button" href="#similar">▶ Play</a><button class="glass-button" id="detailTrailer">▷ Trailer</button><button class="glass-button plus-button" id="detailSave">＋</button></div></div></section><section class="detail-info"><div class="about-block"><div class="section-eyebrow">THE STORY</div><h2>About this ${type==="tv"?"series":"movie"}</h2><p>${esc(short)}</p><div class="facts"><span>Release</span><b>${esc(d.release_date||d.first_air_date||"—")}</b><span>Status</span><b>${esc(d.status||"—")}</b><span>Language</span><b>${esc((d.original_language||"").toUpperCase())}</b></div></div><div class="cast-block"><div class="section-eyebrow">THE PEOPLE</div><h2>Cast</h2><div class="cast-strip">${(d.credits?.cast||[]).slice(0,4).map(c=>`<div class="cast-person">${c.profile_path?`<img loading="lazy" decoding="async" src="${MF.img(c.profile_path,"w185")}" alt="">`:'<div class="cast-placeholder">✦</div>'}<b>${esc(c.name)}</b><small>${esc(c.character||"")}</small></div>`).join("")}</div></div></section><section class="content-section" id="similar"><div class="section-heading"><div><div class="section-eyebrow">MORE TO EXPLORE</div><h2>Similar titles</h2></div></div><div class="rail-shell"><button class="rail-arrow left" data-target="#similarRail" aria-label="Scroll left">‹</button><div class="poster-rail" id="similarRail">${cards((d.similar?.results||[]).slice(0,10))}</div><button class="rail-arrow right" data-target="#similarRail" aria-label="Scroll right">›</button></div></section>`;const sb=$("#detailSave");const isSaved=saved().some(x=>x.id===d.id&&x.type===type);sb.textContent=isSaved?"✓":"＋";sb.classList.toggle("saved",isSaved);sb.onclick=()=>{const l=saved(),has=l.some(x=>x.id===d.id&&x.type===type);setSaved(has?l.filter(x=>!(x.id===d.id&&x.type===type)):[...l,{id:d.id,type}]);sb.textContent=has?"＋":"✓";sb.classList.toggle("saved",!has)};$("#detailTrailer").onclick=()=>{const key=MF.trailer(d);if(key)openTrailer(key);else alert("Trailer is not available for this title.")}}catch(e){root.innerHTML=`<div class="empty-state">${esc(e.message)}</div>`}}
 function initTheme(){const modes=["dark","light"],labels={dark:"Dark appearance",light:"Light appearance"},icons={dark:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.7 8.7 0 1 0 20.2 15.1Z"/></svg>`,light:`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>`};let mode=localStorage.getItem("mf-theme")||"dark";if(!modes.includes(mode))mode="dark";const apply=()=>{document.documentElement.dataset.theme=mode;localStorage.setItem("mf-theme",mode);$$("[data-theme-toggle]").forEach(b=>{b.innerHTML=icons[mode];b.title=`${labels[mode]} — click to change`;b.setAttribute("aria-label",b.title)})};apply();$$("[data-theme-toggle]").forEach(b=>b.onclick=()=>{mode=mode==="dark"?"light":"dark";apply()})}
@@ -126,4 +176,4 @@ function setSeo({title,description,kind="website",image="",breadcrumbs=[]}={}){
 }
 function initPageSeo(){const path=location.pathname.split('/').pop()||'index.html';if(path==='index.html')setSeo({title:'MovieFlix — Discover Movies, TV Shows & Anime',description:'Discover trending movies, popular TV shows and anime. Explore titles, ratings, trailers and your next entertainment favourite.',breadcrumbs:[{name:'Home',url:location.origin+'/index.html'}]});else if(path==='browse.html')setSeo({title:'Explore Movies & TV Shows — MovieFlix',description:'Browse movies and TV shows by genre, year, popularity and rating on MovieFlix.',breadcrumbs:[{name:'Home',url:location.origin+'/index.html'},{name:'Explore',url:location.href.split('?')[0]}]});else if(path==='search.html')setSeo({title:'Search Movies & TV Shows — MovieFlix',description:'Search movies, TV shows and entertainment titles on MovieFlix.',breadcrumbs:[{name:'Home',url:location.origin+'/index.html'},{name:'Search',url:location.href.split('?')[0]}]});else if(path==='detail.html')setSeo({title:'Movie & TV Details — MovieFlix',description:'Discover cast, ratings, story details and similar titles on MovieFlix.',kind:'video.movie',breadcrumbs:[{name:'Home',url:location.origin+'/index.html'},{name:'Details',url:location.href.split('#')[0]}]})}
 
-document.addEventListener("DOMContentLoaded",()=>{initPageSeo();initTheme();initNavActive();initMobileNav();initSearchOverlay();initHome();initMovieFlixCollections();initBrowse();initPlatforms();initDetail();renderWatchLater();document.addEventListener("click",e=>{const b=e.target.closest(".rail-arrow");if(!b)return;const rail=$(b.dataset.target);if(!rail)return;const first=rail.querySelector(".poster-card");const gap=parseFloat(getComputedStyle(rail).gap)||18;const step=first?first.getBoundingClientRect().width+gap:rail.clientWidth*.8;rail.scrollBy({left:(b.classList.contains("left")?-1:1)*step*3,behavior:"smooth"})});$("#promoSearch")?.addEventListener("click",()=>$("#openSearch")?.click())});
+document.addEventListener("DOMContentLoaded",()=>{initPageSeo();initTheme();initNavActive();initMobileNav();initSearchOverlay();initSearchPage();initHome();initMovieFlixCollections();initBrowse();initPlatforms();initDetail();renderWatchLater();document.addEventListener("click",e=>{const b=e.target.closest(".rail-arrow");if(!b)return;const rail=$(b.dataset.target);if(!rail)return;const first=rail.querySelector(".poster-card");const gap=parseFloat(getComputedStyle(rail).gap)||18;const step=first?first.getBoundingClientRect().width+gap:rail.clientWidth*.8;rail.scrollBy({left:(b.classList.contains("left")?-1:1)*step*3,behavior:"smooth"})});$("#promoSearch")?.addEventListener("click",()=>$("#openSearch")?.click())});
