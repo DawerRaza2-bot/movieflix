@@ -1,5 +1,4 @@
 User-agent: *
 Allow: /
 
-# Replace YOUR-DOMAIN-HERE with your live domain before deployment.
-Sitemap: https://YOUR-DOMAIN-HERE/sitemap.xml
+Sitemap: https://dawerraza2-bot.github.io/movieflix/sitemap.xml
