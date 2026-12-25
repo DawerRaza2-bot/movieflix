@@ -2773,3 +2773,11 @@ html[data-theme="dark"] .platform-gallery-logo{background:transparent!important}
     opacity: 1;
   }
 }
+
+/* Native-feeling, responsive touch handling across iPhone controls. */
+@media (hover: none), (pointer: coarse) {
+  a, button, input, select, textarea, [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
