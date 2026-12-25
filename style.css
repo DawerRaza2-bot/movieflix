@@ -2739,3 +2739,37 @@ html[data-theme="dark"] .platform-gallery-logo{background:transparent!important}
 
 /* Keep the detail Play icon consistent across mobile browsers. */
 .detail-play-icon{display:inline-block;width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:9px solid currentColor;flex:0 0 auto;margin-left:2px}
+
+
+/* iPhone and touch-device interaction fixes: prevent Safari's synthetic hover from requiring a second tap. */
+@media (hover: none), (pointer: coarse) {
+  .poster-card,
+  .poster-card:hover,
+  .poster-card:active,
+  .poster-card:focus {
+    transform: none !important;
+  }
+  .poster-card:hover .poster-image,
+  .poster-card .poster-image {
+    transform: none !important;
+  }
+  .poster-card:hover img,
+  .poster-card img {
+    transform: none !important;
+    filter: none !important;
+  }
+  .poster-card .poster-hover {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .view-all,
+  .view-all:hover,
+  .view-all:active {
+    transform: none !important;
+    transition: none !important;
+  }
+  .rail-arrow {
+    opacity: 1;
+  }
+}
