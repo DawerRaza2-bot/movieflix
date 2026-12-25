@@ -2736,3 +2736,6 @@ html[data-theme="dark"] .platform-gallery-logo{background:transparent!important}
   min-width:0;
 }
 .search-page .search-results .poster-card{min-width:0}
+
+/* Keep the detail Play icon consistent across mobile browsers. */
+.detail-play-icon{display:inline-block;width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:9px solid currentColor;flex:0 0 auto;margin-left:2px}
